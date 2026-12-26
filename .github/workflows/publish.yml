@@ -1,0 +1,76 @@
+name: Publish
+
+# Publishes the version in ffi/Cargo.toml as a Swift package, unless its tag exists. The tag names
+# a commit that only adds Package.swift, because the manifest needs the built framework's checksum.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: publish
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  publish:
+    name: Swift package
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Read the version
+        id: version
+        run: |
+          version="$(sed -n 's/^version = "\(.*\)"/\1/p' ffi/Cargo.toml | head -1)"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          tag="$(git ls-remote --tags origin "refs/tags/$version")"
+          if [ -n "$tag" ]; then
+            echo "$version is already published; raise the version in ffi/Cargo.toml to publish again."
+          else
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Installs the channel, components, and iOS targets pinned in rust-toolchain.toml.
+      - name: Install Rust
+        if: steps.version.outputs.publish
+        run: rustup toolchain install
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        if: steps.version.outputs.publish
+
+      - name: Build the XCFramework
+        if: steps.version.outputs.publish
+        run: ffi/build-xcframework.sh
+
+      - name: Tag and release
+        if: steps.version.outputs.publish
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          zip=build/CFSolve.xcframework.zip
+          ffi/package-manifest.sh \
+            "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$VERSION/$(basename "$zip")" \
+            "$(swift package compute-checksum "$zip")" > Package.swift
+          swift package dump-package > /dev/null
+
+          # A draft stays hidden until the upload is done, so the tag never names a missing file.
+          gh release delete "$VERSION" --yes 2> /dev/null || true
+          gh release create "$VERSION" "$zip" --draft --title "$VERSION" --target "$GITHUB_SHA" \
+            --notes "CFSolve.xcframework for iOS, built from ${GITHUB_SHA::7}."
+
+          repo="repos/$GITHUB_REPOSITORY/git"
+          tree="$(jq -n --rawfile manifest Package.swift --arg base "$(git rev-parse 'HEAD^{tree}')" \
+            '{base_tree: $base, tree: [{path: "Package.swift", mode: "100644", type: "blob", content: $manifest}]}' \
+            | gh api "$repo/trees" --input - --jq .sha)"
+          commit="$(jq -n --arg message "build: release $VERSION" --arg tree "$tree" --arg parent "$GITHUB_SHA" \
+            '{message: $message, tree: $tree, parents: [$parent]}' \
+            | gh api "$repo/commits" --input - --jq .sha)"
+          gh api "$repo/refs" --silent -f ref="refs/tags/$VERSION" -f sha="$commit"
+          gh release edit "$VERSION" --draft=false
