@@ -613,24 +613,25 @@ mod tests {
         }
     }
 
-    /// Recover observations from each profile's media record and rebuild the same record, including
-    /// skipped decoding on V8.
+    /// Recover observations from the Chrome profile's media record and rebuild the same record,
+    /// including V8's skipped decoding.
     #[test]
+    #[cfg_attr(not(chrome_profile), ignore = "needs profiles/chrome-159-windows.json")]
     fn reads_back_the_observations_a_record_reports() {
-        // cfsolve.test ships only the Safari profile; the Chromium profile stays out.
-        let profiles = [(include_str!("../../../profiles/safari-26-ios.json"), false)];
-        for (profile, v8) in profiles {
-            let profile: JsValue = serde_json::from_str(profile).unwrap();
-            let media = profile["second"]["facts"]["media"].clone();
-            let recorded: Measurement = js::from_value(media).unwrap();
-            let record = fields().collect(&recorded).unwrap();
-            let Measurement::Observed { preparation, .. } = fields().observed(&record, 5).unwrap()
-            else {
-                panic!("the profile's connection was not read back");
-            };
-            let skipped = preparation.message_length == Some(json!(V8_MESSAGE_LENGTH));
-            assert_eq!(skipped, v8);
-        }
+        let profile = crate::browser::test_profile("chrome-159-windows");
+        let profile: JsValue = serde_json::from_str(&profile).unwrap();
+        let media = profile["second"]["facts"]["media"].clone();
+        let recorded: Measurement = js::from_value(media).unwrap();
+        let record = fields().collect(&recorded).unwrap();
+        let Measurement::Observed { preparation, .. } = fields().observed(&record, 5).unwrap()
+        else {
+            panic!("the profile's connection was not read back");
+        };
+        assert_eq!(preparation.message_length, Some(json!(V8_MESSAGE_LENGTH)));
+    }
+
+    #[test]
+    fn reads_back_an_unavailable_connection() {
         let unavailable = JsObject::from_iter([(MEDIA_STATE.to_owned(), json!(MEDIA_UNAVAILABLE))]);
         let read = fields().observed(&unavailable, 5).unwrap();
         assert!(matches!(read, Measurement::Unavailable));

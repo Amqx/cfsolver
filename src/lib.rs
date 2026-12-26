@@ -10,7 +10,7 @@
 //! # async fn example() -> anyhow::Result<()> {
 //! use cfsolve::{Browser, Options, PageSource, Turnstile};
 //!
-//! let browser = Browser::read("profiles/safari-26-ios.json")?;
+//! let browser = Browser::read("profiles/chrome-159-windows.json")?;
 //! let options = Options::default();
 //! let turnstile = Turnstile {
 //!     url: "https://example.com/login".parse()?,

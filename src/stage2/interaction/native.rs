@@ -244,17 +244,26 @@ fn sheets(html: &str, engine: Engine) -> Vec<ui::Sheet> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::browser::safari_section;
     use crate::js;
+
+    /// An iPhone's widget, as recorded in a profile's `interaction` section.
+    fn iphone() -> Viewport {
+        serde_json::from_value(serde_json::json!({
+            "width": 300, "height": 65,
+            "checkbox": {"x": 9, "y": 20.5, "width": 168.125, "height": 24},
+            "ready_delay_ms": 1000, "device_pixel_ratio": 2, "touch": true
+        }))
+        .unwrap()
+    }
 
     const HTML: &str = "<html><head><style>@keyframes move{0%{transform:translateY(2px);opacity:.5}100%{transform:translateY(0);opacity:1}}.x{color:red}</style></head><body></body></html>";
 
     #[test]
-    fn the_click_lands_on_the_center_of_the_profiles_checkbox() {
+    fn the_click_lands_on_the_center_of_the_checkbox() {
         let viewport = Viewport {
             screen_origin_x: Some(8.0),
             screen_origin_y: Some(113.875),
-            ..safari_section("/interaction")
+            ..iphone()
         };
         let raw = json!(measure(&viewport, HTML, 123.0, Engine::Chromium));
         assert_eq!(
@@ -292,8 +301,7 @@ mod tests {
             ("screenX".into(), 0.0),
             ("screenY".into(), 0.0),
         ]);
-        let viewport = safari_section::<Viewport>("/interaction")
-            .position_in_embedding_page(&Layout::default(), &window);
+        let viewport = iphone().position_in_embedding_page(&Layout::default(), &window);
         assert_eq!(viewport.screen_origin_x, Some(8.0));
         assert_eq!(viewport.screen_origin_y, Some(88.0));
     }

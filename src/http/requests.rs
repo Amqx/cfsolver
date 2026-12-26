@@ -421,6 +421,7 @@ mod tests {
     }
 
     #[tokio::test]
+    #[cfg_attr(not(chrome_profile), ignore = "needs profiles/chrome-159-windows.json")]
     async fn iframe_fetch_preserves_compressed_sizes_and_server_timing() {
         let html = "<html><script>window._cf_chl_opt = {};</script></html>";
         let compressed = decode::encode_body(html.as_bytes(), "gzip").unwrap();
@@ -449,6 +450,7 @@ mod tests {
     /// The server accepts one connection and answers one request on it, so this only succeeds if
     /// the navigation uses the connection opened before it, and nothing else was sent.
     #[tokio::test]
+    #[cfg_attr(not(chrome_profile), ignore = "needs profiles/chrome-159-windows.json")]
     async fn a_connection_opened_ahead_carries_the_next_request() {
         let ok = b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nhi".to_vec();
         let (address, server) = serve(vec![ok]);
@@ -521,14 +523,17 @@ mod tests {
         sent
     }
 
-    /// Expected header order from the tracked iOS Safari 26.6 profile, verified against
+    /// Expected header order from the iOS Safari 26.6 profile, verified against
     /// captchatest proxy traffic. Includes Safari's separate redirected-loader order.
     #[tokio::test]
+    #[cfg_attr(
+        not(all(chrome_profile, safari_profile)),
+        ignore = "needs both profiles named in build.rs"
+    )]
     async fn webkit_requests_send_safaris_headers_in_its_order() {
         let client = BrowserClient {
             own: HeaderMap::from_iter([(USER_AGENT, HeaderValue::from_static("Mozilla/5.0"))]),
-            requests: Requests::from_profile(include_str!("../../profiles/safari-26-ios.json")),
-            engine: Engine::WebKit,
+            requests: Requests::from_profile(&crate::browser::test_profile("safari-26-ios")),
             ..BrowserClient::from_http(Client::new())
         };
         let (address, heads) = flow(&client).await;
@@ -559,6 +564,7 @@ mod tests {
     }
 
     #[tokio::test]
+    #[cfg_attr(not(chrome_profile), ignore = "needs profiles/chrome-159-windows.json")]
     async fn worker_fetches_that_omit_credentials_neither_send_nor_keep_cookies() {
         let responses = ["session=kept", "omitted=dropped", "later=1"].map(|cookie| {
             format!("HTTP/1.1 200 OK\r\nSet-Cookie: {cookie}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").into_bytes()
@@ -589,6 +595,7 @@ mod tests {
     }
 
     #[tokio::test]
+    #[cfg_attr(not(chrome_profile), ignore = "needs profiles/chrome-159-windows.json")]
     async fn sends_encoded_bytes_and_session_headers_without_following_redirects() {
         let (address, server) = serve(vec![
             b"HTTP/1.1 302 Found\r\nLocation: /unexpected\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_vec(),

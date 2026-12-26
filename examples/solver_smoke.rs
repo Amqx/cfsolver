@@ -12,7 +12,7 @@ use cfsolve::{
     Widget,
 };
 
-const PROFILE: &str = "profiles/safari-26-ios.json";
+const PROFILE: &str = "profiles/chrome-159-windows.json";
 const MANAGED: &str = "https://captchatest.book.bi/managed";
 const UNDER_ATTACK: &str = "https://captchatest.book.bi/under-attack";
 

@@ -777,7 +777,7 @@ mod tests {
         assert_eq!(script.forwarded, ["f"]);
     }
 
-    /// Checks timestamp assignment with the tracked iOS Safari profile's 7 ms between startup timestamps.
+    /// Checks timestamp assignment with 7 ms between startup timestamps.
     /// Assigned timestamps keep their first value.
     #[test]
     fn places_marks_so_every_reported_difference_matches_its_interval() {
@@ -792,8 +792,11 @@ mod tests {
             later: later.into(),
             earlier: earlier.into(),
         });
-        let intervals = &crate::browser::safari_section::<Intervals>("/intervals");
-        let at = script.timestamps(&differences, Some("merged"), 0, intervals);
+        let intervals: Intervals = serde_json::from_value(serde_json::json!({
+            "initialise": 7, "handoff": 8, "collect": 43, "send": 49
+        }))
+        .unwrap();
+        let at = script.timestamps(&differences, Some("merged"), 0, &intervals);
         assert_eq!(JsValue::from(at).to_string(), r#"{"merged":0,"a":1,"b":8}"#);
     }
 

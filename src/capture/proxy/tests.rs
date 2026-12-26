@@ -39,9 +39,9 @@ struct Loopback {
 
 impl Loopback {
     /// Starts a proxy intercepting `mitm_hosts`, with `localhost` as the challenge host and the
-    /// tracked iOS Safari 26 profile's client.
+    /// Chrome test profile's client.
     async fn start(mitm_hosts: Vec<String>) -> Self {
-        let profile = Path::new("profiles/safari-26-ios.json");
+        let profile = Path::new("profiles/chrome-159-windows.json");
         let transport = Transport::read(profile).unwrap();
         let client = transport.client(None, None).unwrap();
         let config = Config {
@@ -167,6 +167,7 @@ async fn run_upstream(listener: TcpListener, posts: Arc<Mutex<Vec<Vec<u8>>>>, ht
 /// Tests iframe rewriting for plain and compressed responses, challenge POST rewrapping, and
 /// the resulting capture log over loopback.
 #[tokio::test]
+#[cfg_attr(not(chrome_profile), ignore = "needs profiles/chrome-159-windows.json")]
 async fn mitm_rewrites_iframes_and_rewraps_posts() {
     let real = ProxyKey::generate().unwrap();
     let html = iframe_html(&real.modulus.to_str_radix(16));
@@ -289,6 +290,7 @@ async fn mitm_rewrites_iframes_and_rewraps_posts() {
 /// Checks CA downloads over plain HTTP before the client trusts the CA, for absolute and origin
 /// request targets, and over intercepted TLS after it does.
 #[tokio::test]
+#[cfg_attr(not(chrome_profile), ignore = "needs profiles/chrome-159-windows.json")]
 async fn serves_the_ca_download() {
     let loopback = Loopback::start(vec![]).await;
     let cases = [
@@ -355,6 +357,7 @@ fn keeps_what_rebuilds_a_challenge_page() {
 
 /// Blind tunnels carry bytes both ways.
 #[tokio::test]
+#[cfg_attr(not(chrome_profile), ignore = "needs profiles/chrome-159-windows.json")]
 async fn untunneled_hosts_pass_through() {
     let echo = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let echo_port = echo.local_addr().unwrap().port();

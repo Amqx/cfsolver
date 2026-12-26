@@ -242,15 +242,11 @@ fn stored_answers(directory: &Path, path: Option<&Path>) -> Result<Option<Answer
     Ok(Some(answers))
 }
 
-/// Reads the section at `pointer` of the tracked iOS Safari profile for tests.
+/// Reads `profiles/<name>.json` for tests, which are ignored if it is absent (see `build.rs`).
 #[cfg(test)]
-pub(crate) fn safari_section<T: serde::de::DeserializeOwned>(pointer: &str) -> T {
-    let profile: Value = serde_json::from_str(include_str!("../profiles/safari-26-ios.json"))
-        .expect("the tracked iOS Safari profile is JSON");
-    let section = profile
-        .pointer(pointer)
-        .expect("the profile has the section");
-    T::deserialize(section).expect("the section is complete")
+pub(crate) fn test_profile(name: &str) -> String {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("profiles/{name}.json"));
+    fs::read_to_string(&path).unwrap_or_else(|error| panic!("{}: {error}", path.display()))
 }
 
 #[cfg(test)]
@@ -281,11 +277,11 @@ mod tests {
         );
     }
 
-    /// A complete fingerprint, using the tracked iOS Safari 26 profile's requests, timelines,
+    /// A complete fingerprint, using the Chrome test profile's requests, timelines,
     /// resource timing, interaction and worker costs.
     fn complete() -> Value {
-        let tracked: Value = serde_json::from_str(include_str!("../profiles/safari-26-ios.json"))
-            .expect("the tracked profile is JSON");
+        let tracked: Value = serde_json::from_str(&test_profile("chrome-159-windows"))
+            .expect("the test profile is JSON");
         let mut fingerprint = serde_json::json!({
             "engine": "webkit",
             "transport": {"profile": "safari_ios_26.2", "platform": "ios"},
@@ -317,6 +313,7 @@ mod tests {
     /// Browser facts have no defaults. Missing or invalid facts are reported before any
     /// network requests.
     #[test]
+    #[cfg_attr(not(chrome_profile), ignore = "needs profiles/chrome-159-windows.json")]
     fn missing_or_invalid_browser_facts_are_named() {
         for (pointer, value, expected) in [
             ("/engine", None, "missing field `engine`"),
@@ -419,6 +416,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(chrome_profile), ignore = "needs profiles/chrome-159-windows.json")]
     fn a_complete_fingerprint_resolves_its_facts() {
         let browser = Browser::try_new(complete(), None, None).unwrap();
         let (page, solve) = (&browser.page, &browser.solve);
@@ -431,23 +429,13 @@ mod tests {
         assert!(solve.answers.is_none());
     }
 
-    /// Profiles whose stored answers were recorded before the embedded reference build. They need
-    /// a new recording, and loading them says so.
-    const OUTDATED: [&str; 1] = ["safari-26-ios.json"];
-
     #[test]
-    fn tracked_profiles_load_with_their_answers() {
+    #[cfg_attr(not(chrome_profile), ignore = "needs profiles/chrome-159-windows.json")]
+    fn profiles_load_with_their_answers() {
         let profiles = Path::new(env!("CARGO_MANIFEST_DIR")).join("profiles");
         for entry in fs::read_dir(profiles).unwrap() {
             let path = entry.unwrap().path();
             if path.extension().is_none_or(|extension| extension != "json") {
-                continue;
-            }
-            if OUTDATED.iter().any(|name| path.ends_with(name)) {
-                let error = Browser::read(&path)
-                    .err()
-                    .expect("the answers are outdated");
-                assert!(error.to_string().contains("reference build"), "{error}");
                 continue;
             }
             let browser = Browser::read(&path)

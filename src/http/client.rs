@@ -63,15 +63,15 @@ pub struct Requests {
 }
 
 impl Requests {
-    /// Reads request settings from tracked profile text.
+    /// Reads request settings from profile text.
     #[cfg(test)]
     pub(crate) fn from_profile(profile: &str) -> Self {
         let profile: serde_json::Value =
-            serde_json::from_str(profile).expect("a tracked profile is JSON");
+            serde_json::from_str(profile).expect("the profile is JSON");
         let requests = profile
             .pointer("/transport/requests")
-            .expect("a tracked profile describes its requests");
-        Self::deserialize(requests).expect("a tracked profile's requests are valid")
+            .expect("the profile describes its requests");
+        Self::deserialize(requests).expect("the profile's requests are valid")
     }
 }
 
@@ -191,14 +191,14 @@ impl BrowserClient {
         self.jar.add(set_cookie, url.as_str());
     }
 
-    /// Creates a test browser using HTTP and the tracked iOS Safari 26 request profile.
+    /// Creates a WebKit test browser using HTTP and the Chrome test profile's request headers.
     #[cfg(test)]
     pub(super) fn from_http(http: Client) -> Self {
         Self {
             http,
             jar: Arc::default(),
             own: HeaderMap::new(),
-            requests: Requests::from_profile(include_str!("../../profiles/safari-26-ios.json")),
+            requests: Requests::from_profile(&crate::browser::test_profile("chrome-159-windows")),
             engine: Engine::WebKit,
             refusing: Client::new(),
             direct: false,
